@@ -12,42 +12,55 @@
 html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;}
 /* Board sizes are in em; JS sets the root font-size so that 1em = 1% of a 16:9 screen. */
 html{font-size:1vw;}
-body{position:fixed;left:0;top:0;right:0;bottom:0;color:#ece4d0;
+body{position:fixed;left:0;top:0;right:0;bottom:0;color:#f2cf7a;
   font-family:"FlapFont","Barlow Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;}
 body.idle,body.idle *{cursor:none !important;}
 body.idle #editor,body.idle #editor *{cursor:auto !important;}
 
-#boardHost{position:absolute;left:50%;top:50%;width:93.5em;height:46.75em;margin-left:-46.75em;margin-top:-23.4em;}
+#boardHost{position:absolute;left:50%;top:50%;width:93.5em;height:46.75em;margin-left:-46.75em;margin-top:-22.7em;}
+/* header strip above the grid: day and date on the left, clock on the right (sits in the margin above the board) */
+#topbar{position:absolute;left:50%;top:50%;width:89.9em;height:3.2em;margin-left:-44.95em;margin-top:-26.55em;display:flex;align-items:center;justify-content:space-between;pointer-events:none;white-space:nowrap;}
+#dateTxt{font-size:2.35em;line-height:1;letter-spacing:.14em;text-transform:uppercase;color:#d9b768;text-shadow:0 0 .35em rgba(255,176,60,.25);}
+#dateTxt .dot{display:inline-block;width:.2em;height:.2em;border-radius:50%;background:#d9b768;margin:0 .6em .2em .45em;vertical-align:middle;}
+#clockTxt{font-size:3em;line-height:1;letter-spacing:.08em;color:#f2cf7a;text-shadow:0 0 .3em rgba(255,176,60,.4);font-variant-numeric:tabular-nums;}
+#clockTxt small{font-size:.62em;letter-spacing:.14em;margin-left:.3em;color:#d9b768;}
 .board{position:relative;width:93.5em;height:46.75em;
   box-sizing:border-box;border-radius:.9em;
-  background:linear-gradient(#0b0b0b,#060606);
+  background:linear-gradient(#0d0b0e,#080709);
   box-shadow:0 0 0 .14em #1b1b1b,0 0 0 .3em #050505,0 2.4em 7em rgba(0,0,0,.9),inset 0 .12em .25em rgba(255,255,255,.05),inset 0 -.2em .5em rgba(0,0,0,.8);}
 .grid{position:absolute;left:1.8em;top:1.8em;width:89.9em;height:43.15em;}
 
 .cell{position:absolute;width:3.8em;height:6.9em;perspective:34em;font-size:1em;}
 .cell.hot{z-index:5;}
-.h{position:absolute;left:0;width:100%;height:3.45em;overflow:hidden;background:#171717;}
+.h{position:absolute;left:0;width:100%;height:3.45em;overflow:hidden;background:linear-gradient(rgba(12,10,14,.24),rgba(12,10,14,.24)),url(data:image/jpeg;base64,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) 0 0/9em 9em,#3f3d42;}
+.h.b{background-position:0 0,-3em 5em,0 0;}
 .h.t{top:0;border-radius:.4em .4em 0 0;}
 .h.b{top:3.45em;border-radius:0 0 .4em .4em;}
 .h:after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;}
-.h.t:after{background:linear-gradient(rgba(255,255,255,.075),rgba(255,255,255,0) 40%,rgba(0,0,0,.28));}
-.h.b:after{background:linear-gradient(rgba(0,0,0,.34),rgba(255,255,255,0) 35%,rgba(0,0,0,.28));}
+.h.t:after{background:radial-gradient(ellipse at 30% 25%,rgba(255,255,255,.05),rgba(255,255,255,0) 60%),linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,0) 40%,rgba(0,0,0,.3));}
+.h.b:after{background:radial-gradient(ellipse at 70% 80%,rgba(0,0,0,.14),rgba(0,0,0,0) 65%),linear-gradient(rgba(0,0,0,.38),rgba(255,255,255,0) 35%,rgba(0,0,0,.3));}
 .h.t{box-shadow:inset 0 .08em 0 rgba(255,255,255,.07);}
 .h.f{will-change:transform;visibility:hidden;backface-visibility:hidden;}
 .h.t.f{transform-origin:50% 100%;}
 .h.b.f{transform-origin:50% 0;}
 .ch{position:absolute;left:0;width:100%;height:1.21em;line-height:1.21em;text-align:center;font-size:5.7em;font-weight:700;
-  color:#efe7d2;text-shadow:0 .03em .05em rgba(0,0,0,.55);white-space:nowrap;}
+  color:#f2cf7a;text-shadow:0 0 .14em rgba(255,176,60,.40),0 .03em .05em rgba(0,0,0,.6);white-space:nowrap;}
 /* .ch spans the full flap height (1.21em of its own font-size = 6.9em); each half shows its part */
 .h.t .ch{top:.03em;}
 .h.b .ch{top:-.575em;}
 .sh{position:absolute;left:0;top:0;right:0;bottom:0;background:#000;opacity:0;}
 
 
-/* symbol flaps: heart and dinner, drawn on the character layer so the split matches the letters */
-.sym-H .ch,.sym-D .ch{background-repeat:no-repeat;background-position:center center;background-size:auto 62%;}
-.sym-H .ch{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20fill%3D%22%23ef3b4a%22%20d%3D%22M32%2056%20C28%2052%208%2038%208%2022%20C8%2013%2015%208%2022%208%20C26.5%208%2030%2010.5%2032%2014%20C34%2010.5%2037.5%208%2042%208%20C49%208%2056%2013%2056%2022%20C56%2038%2036%2052%2032%2056%20Z%22%2F%3E%3Cpath%20fill%3D%22%23ff8a93%22%20d%3D%22M19%2015%20C15.5%2016.5%2013%2020%2013.6%2024.5%20C16.2%2020.2%2019.4%2017.4%2024%2016.2%20C22.6%2015.4%2020.8%2014.6%2019%2015%20Z%22%2F%3E%3C%2Fsvg%3E");}
-.sym-D .ch{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cellipse%20cx%3D%2232%22%20cy%3D%2236%22%20rx%3D%2218%22%20ry%3D%2214.5%22%20fill%3D%22%23efe7d2%22%2F%3E%3Cellipse%20cx%3D%2232%22%20cy%3D%2236%22%20rx%3D%2211.5%22%20ry%3D%229%22%20fill%3D%22%23cfc6ae%22%2F%3E%3Cg%20fill%3D%22%23f7f1e2%22%3E%3Crect%20x%3D%227.2%22%20y%3D%228%22%20width%3D%222.4%22%20height%3D%2213%22%20rx%3D%221.1%22%2F%3E%3Crect%20x%3D%2210.6%22%20y%3D%228%22%20width%3D%222.4%22%20height%3D%2213%22%20rx%3D%221.1%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%228%22%20width%3D%222.4%22%20height%3D%2213%22%20rx%3D%221.1%22%2F%3E%3Cpath%20d%3D%22M7.2%2019.2h9.2c0%204.2-1.8%206.2-4.6%206.2s-4.6-2-4.6-6.2z%22%2F%3E%3Crect%20x%3D%2210.5%22%20y%3D%2224.5%22%20width%3D%222.8%22%20height%3D%2230%22%20rx%3D%221.3%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23f7f1e2%22%3E%3Cpath%20d%3D%22M51.5%207.5c4.6%207%205.4%2015.2%202.6%2021.2h-5.6c-1.6-6.2.2-14.6%203-21.2z%22%2F%3E%3Crect%20x%3D%2248.6%22%20y%3D%2227.6%22%20width%3D%223%22%20height%3D%2226.8%22%20rx%3D%221.3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");}
+/* symbol flaps: heart, dinner, house, to-do. Drawn on the character layer so the split matches the letters */
+.sym-H .ch,.sym-D .ch,.sym-M .ch,.sym-T .ch{background-repeat:no-repeat;background-position:center center;background-size:auto 86%;}
+.sym-H .ch{background-size:auto 70%;}
+.sym-M .ch,.sym-D .ch{background-size:97% auto;}
+.sym-T .ch{background-size:auto 78%;}
+.sw.sym-H,.sw.sym-D,.sw.sym-M,.sw.sym-T{width:18px;background-repeat:no-repeat;background-position:center center;background-size:contain;}
+.sym-H .ch,.sw.sym-H{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20fill%3D%22%23ef3b4a%22%20d%3D%22M32%2056%20C28%2052%208%2038%208%2022%20C8%2013%2015%208%2022%208%20C26.5%208%2030%2010.5%2032%2014%20C34%2010.5%2037.5%208%2042%208%20C49%208%2056%2013%2056%2022%20C56%2038%2036%2052%2032%2056%20Z%22%2F%3E%3Cpath%20fill%3D%22%23ff8a93%22%20d%3D%22M19%2015%20C15.5%2016.5%2013%2020%2013.6%2024.5%20C16.2%2020.2%2019.4%2017.4%2024%2016.2%20C22.6%2015.4%2020.8%2014.6%2019%2015%20Z%22%2F%3E%3C%2Fsvg%3E");}
+.sym-D .ch,.sw.sym-D{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%223%206%2042%2058%22%3E%3Cellipse%20cx%3D%2224%22%20cy%3D%2240%22%20rx%3D%2215%22%20ry%3D%2218%22%20fill%3D%22%23f48a1f%22%2F%3E%3Cellipse%20cx%3D%2224%22%20cy%3D%2240%22%20rx%3D%2210%22%20ry%3D%2212.5%22%20fill%3D%22%23ffe08a%22%2F%3E%3Cellipse%20cx%3D%2224%22%20cy%3D%2240%22%20rx%3D%225.5%22%20ry%3D%227%22%20fill%3D%22%23f6b23c%22%2F%3E%3Cg%20fill%3D%22%233d8bfd%22%3E%3Crect%20x%3D%224.2%22%20y%3D%228%22%20width%3D%222.6%22%20height%3D%2216%22%20rx%3D%221.2%22%2F%3E%3Crect%20x%3D%228.2%22%20y%3D%228%22%20width%3D%222.6%22%20height%3D%2216%22%20rx%3D%221.2%22%2F%3E%3Crect%20x%3D%2212.2%22%20y%3D%228%22%20width%3D%222.6%22%20height%3D%2216%22%20rx%3D%221.2%22%2F%3E%3Cpath%20d%3D%22M4.2%2022h10.6c0%205-2.2%207.4-5.3%207.4S4.2%2027%204.2%2022z%22%2F%3E%3Crect%20x%3D%227.6%22%20y%3D%2228.5%22%20width%3D%223.4%22%20height%3D%2234%22%20rx%3D%221.6%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23ef3b4a%22%3E%3Cpath%20d%3D%22M40.5%207c5%208%205.6%2017%202.4%2023.2h-6.2c-1.4-6.4.4-15.6%203.8-23.2z%22%2F%3E%3Crect%20x%3D%2237.2%22%20y%3D%2229%22%20width%3D%223.6%22%20height%3D%2233.5%22%20rx%3D%221.6%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");}
+.sym-M .ch,.sw.sym-M{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%222%204%2044%2061%22%3E%3Cpolygon%20points%3D%2224%2C6%2045%2C28%203%2C28%22%20fill%3D%22%23e03a2f%22%2F%3E%3Cpolygon%20points%3D%2224%2C11%2040%2C28%208%2C28%22%20fill%3D%22%23ff6a4a%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%2210%22%20width%3D%226%22%20height%3D%2212%22%20rx%3D%221%22%20fill%3D%22%23f48a1f%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%2228%22%20width%3D%2232%22%20height%3D%2236%22%20rx%3D%222%22%20fill%3D%22%23f8c928%22%2F%3E%3Crect%20x%3D%2219%22%20y%3D%2242%22%20width%3D%2210%22%20height%3D%2222%22%20rx%3D%221.5%22%20fill%3D%22%232d73dc%22%2F%3E%3Ccircle%20cx%3D%2226.2%22%20cy%3D%2253%22%20r%3D%221.3%22%20fill%3D%22%23f8c928%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2234%22%20width%3D%228%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%237ec8ff%22%2F%3E%3Crect%20x%3D%2229%22%20y%3D%2234%22%20width%3D%228%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%237ec8ff%22%2F%3E%3Crect%20x%3D%2214.6%22%20y%3D%2234%22%20width%3D%221%22%20height%3D%228%22%20fill%3D%22%232d73dc%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2237.5%22%20width%3D%228%22%20height%3D%221%22%20fill%3D%22%232d73dc%22%2F%3E%3Crect%20x%3D%2232.6%22%20y%3D%2234%22%20width%3D%221%22%20height%3D%228%22%20fill%3D%22%232d73dc%22%2F%3E%3Crect%20x%3D%2229%22%20y%3D%2237.5%22%20width%3D%228%22%20height%3D%221%22%20fill%3D%22%232d73dc%22%2F%3E%3C%2Fsvg%3E");}
+.sym-T .ch,.sw.sym-T{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%226%204%2036%2064%22%3E%3Crect%20x%3D%228%22%20y%3D%2212%22%20width%3D%2232%22%20height%3D%2254%22%20rx%3D%223%22%20fill%3D%22%23f3c14b%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2218%22%20width%3D%2226%22%20height%3D%2244%22%20rx%3D%222%22%20fill%3D%22%23fff6d8%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%226%22%20width%3D%2214%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%232d73dc%22%2F%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2211%22%20r%3D%222.2%22%20fill%3D%22%23d7ecff%22%2F%3E%3Cpath%20d%3D%22M15%2030%20l3.2%203.4%206.2-7%22%20fill%3D%22none%22%20stroke%3D%22%232eab55%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2227%22%20y%3D%2227.5%22%20width%3D%228%22%20height%3D%223%22%20rx%3D%221.5%22%20fill%3D%22%23e03a2f%22%2F%3E%3Cpath%20d%3D%22M15%2042%20l3.2%203.4%206.2-7%22%20fill%3D%22none%22%20stroke%3D%22%232eab55%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2227%22%20y%3D%2239.5%22%20width%3D%228%22%20height%3D%223%22%20rx%3D%221.5%22%20fill%3D%22%23f48a1f%22%2F%3E%3Cpath%20d%3D%22M15%2054%20l3.2%203.4%206.2-7%22%20fill%3D%22none%22%20stroke%3D%22%232eab55%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2227%22%20y%3D%2251.5%22%20width%3D%228%22%20height%3D%223%22%20rx%3D%221.5%22%20fill%3D%22%237c4cc6%22%2F%3E%3C%2Fsvg%3E");}
 
 /* colour flaps: solid colour, no character */
 .c-R{background:#e03a2f !important;}
@@ -59,9 +72,9 @@ body.idle #editor,body.idle #editor *{cursor:auto !important;}
 .c-W{background:#efeadc !important;}
 
 /* split line + hinge notches, drawn over both halves */
-.line{position:absolute;left:0;top:3.45em;width:100%;height:.14em;margin-top:-.07em;background:#000;z-index:20;
-  box-shadow:0 .07em 0 rgba(255,255,255,.06);}
-.line:before,.line:after{content:"";position:absolute;top:-.2em;width:.34em;height:.54em;background:#000;}
+.line{position:absolute;left:0;top:3.45em;width:100%;height:.14em;margin-top:-.07em;background:#050405;z-index:20;
+  box-shadow:0 .07em 0 rgba(255,255,255,.07);}
+.line:before,.line:after{content:"";position:absolute;top:-.2em;width:.34em;height:.54em;background:#050405;}
 .line:before{left:0;border-radius:0 .1em .1em 0;}
 .line:after{right:0;border-radius:.1em 0 0 .1em;}
 
@@ -156,6 +169,7 @@ body.idle #editor,body.idle #editor *{cursor:auto !important;}
 </style>
 </head>
 <body>
+<div id="topbar"><div id="dateTxt"></div><div id="clockTxt"></div></div>
 <div id="boardHost"></div>
 <div id="hud"><div class="row" id="dots"></div><div class="row" id="status"></div><div class="row" id="help"></div></div>
 <div id="soundHint">Tap or press a key for sound</div>
@@ -180,7 +194,7 @@ body.idle #editor,body.idle #editor *{cursor:auto !important;}
     <h2 id="editTitle">Message</h2>
     <div id="rows"></div>
     <div id="lineMsg"></div>
-    <div class="sub">Add a color flap at the cursor</div>
+    <div class="sub">Add a color or picture flap at the cursor</div>
     <div id="colors"></div>
     <label class="chk"><input type="checkbox" id="center"> Center the message up and down</label>
     <div class="sub">Show this message for</div>
@@ -219,20 +233,22 @@ body.idle #editor,body.idle #editor *{cursor:auto !important;}
      (lowercase is converted to uppercase; anything else becomes a blank)
    - Colour flaps count as ONE character each:
         {R} red  {O} orange  {Y} yellow  {G} green  {B} blue  {V} violet  {W} white
+   - Picture flaps count as ONE character each:
+        {H} heart  {D} dinner  {M} house  {T} to-do list
    - Optional "hold": seconds to stay on this message (default HOLD_SECONDS).
    - Optional "center": false keeps the lines on the exact rows you list.
    ===================================================================== */
 var HOLD_SECONDS = 12;      // default time per message (override for everything with ?hold=8 in the URL)
 
 var SAMPLE_MESSAGES = [
-  { lines: ["WELCOME HOME", "LEE BOYZ"] },
+  { lines: ["{M} WELCOME HOME {M}", "LEE BOYZ"] },
 
-  { lines: ["TODAY YOU NEED TO",
-            "1- GO OUTSIDE FOR HOUR",
-            "2- DO CHORE",
-            "(VACUME DOWN STAIRS)",
-            "3- WHEN BOTH ARE DONE",
-            "PLAY VIDEO GAME 1 HOUR"] },
+  { lines: ["{T} TO DO TODAY. {T}",
+            "1- OUTSIDE PLAY 1 HOUR",
+            "2- CHORE",
+            "(VACUME DOWNSTAIRS)",
+            "3- PLAY VIDEO GAME",
+            "1 HR"] },
 
   { lines: ["{D} DINNER MENU {D}",
             "",
@@ -251,12 +267,14 @@ var SAMPLE_MESSAGES = [
   var PITCH_X = 4.1, PITCH_Y = 7.25;       // em
   var MAX_STEPS = 26;                        // longest visible flap run per character
   var STEP_MS = 68;                          // time per flap
-  var STORE_KEY = "splitflap.playlist.v1";
+  var STORE_KEY = "splitflap.playlist.v2";   // v2: the saved copy from the old messages is dropped so the four current messages show
   var MAX_MESSAGES = 60;
 
   /* The character drum, in the order the flaps turn. */
   var COLORS = ["{R}", "{O}", "{Y}", "{G}", "{B}", "{V}", "{W}"];
-  var SYMBOLS = ["{H}", "{D}"];
+  var SYMBOLS = ["{H}", "{D}", "{M}", "{T}"];
+  var SYMBOL_NAMES = { H: "Heart", D: "Dinner", M: "House", T: "To-do" };
+  function isSym(tok) { return tok.length === 3 && SYMBOLS.indexOf(tok) >= 0; }
   var COLOR_NAMES = { R: "Red", O: "Orange", Y: "Yellow", G: "Green", B: "Blue", V: "Violet", W: "White" };
   var DRUM = [" "];
   var i;
@@ -283,7 +301,7 @@ var SAMPLE_MESSAGES = [
       .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"')
       .replace(/[\u2013\u2014]/g, "-");
   }
-  function tokens(s) { return normalise(s).match(/\{[ROYGBVWHD]\}|[\s\S]/g) || []; }
+  function tokens(s) { return normalise(s).match(/\{[ROYGBVWHDMT]\}|[\s\S]/g) || []; }
 
   /* Keep only what the board has, and at most 22 characters. */
   function cleanLine(raw) {
@@ -336,7 +354,7 @@ var SAMPLE_MESSAGES = [
     if (withHeader) {
       out.push("// Split-flap board playlist. One block per message, each starting with a [message] line.");
       out.push("// hold=N is seconds on screen; add the word top to stop vertical centering.");
-      out.push("// Colors: {R}{O}{Y}{G}{B}{V}{W}. Max 6 lines of 22 characters per message.");
+      out.push("// Colors: {R}{O}{Y}{G}{B}{V}{W}. Pictures: {H} heart {D} dinner {M} house {T} to-do. Max 6 lines of 22 characters per message.");
     }
     for (k = 0; k < list.length; k++) {
       m = list[k];
@@ -568,7 +586,7 @@ var SAMPLE_MESSAGES = [
     if (hf.key === token) { return; }
     hf.key = token;
     hf.el.className = hf.el.className.replace(/ ?c-[A-Z]/, "").replace(/ ?sym-[A-Z]/, "");
-    if (token === "{H}" || token === "{D}") {     // symbol flap
+    if (isSym(token)) {     // picture flap
       hf.el.className += " sym-" + token.charAt(1);
       hf.ch.textContent = "";
     } else if (token.length > 1) {               // colour flap
@@ -642,7 +660,7 @@ var SAMPLE_MESSAGES = [
         if (p < 0.5) {
           u = p * 2;
           cell.tF.el.style.transform = "rotateX(" + (-90 * u * u).toFixed(1) + "deg)";
-          cell.tF.sh.style.opacity = (0.6 * u).toFixed(2);
+          cell.tF.sh.style.opacity = (0.72 * u).toFixed(2);
         } else {
           if (cell.phase === 0) {
             cell.phase = 1;
@@ -679,7 +697,7 @@ var SAMPLE_MESSAGES = [
         cell.steps = []; pos = cell.cur; rem = dist;
         while (rem > 0) { adv = Math.min(stride, rem); pos = (pos + adv) % DRUM_N; rem -= adv; cell.steps.push(pos); }
         cell.si = 0; cell.t0 = 0;
-        cell.start = t + cell.col * 16 + cell.row * 55 + Math.random() * 45;
+        cell.start = t + cell.col * 16 + cell.row * 55 + Math.random() * 150;
         cell.active = true; activeCount++;
       }
       if (activeCount > 0 && opts && opts.sound) { setMoving(boardId, true); }
@@ -805,7 +823,7 @@ var SAMPLE_MESSAGES = [
     if (text === null) { b.textContent = "(blank screen)"; return; }
     var toks = tokens(text), k, s;
     for (k = 0; k < toks.length; k++) {
-      if (toks[k] === "{H}" || toks[k] === "{D}") { s = document.createElement("span"); s.className = "sw sym-" + toks[k].charAt(1); b.appendChild(s); }
+      if (isSym(toks[k])) { s = document.createElement("span"); s.className = "sw sym-" + toks[k].charAt(1); b.appendChild(s); }
       else if (toks[k].length > 1) { s = document.createElement("span"); s.className = "sw c-" + toks[k].charAt(1); b.appendChild(s); }
       else { b.appendChild(document.createTextNode(toks[k])); }
     }
@@ -984,13 +1002,14 @@ var SAMPLE_MESSAGES = [
   }
 
   function wireEditor() {
-    var cb = $("colors"), codes = ["R", "O", "Y", "G", "B", "V", "W"], k;
+    var cb = $("colors"), codes = ["R", "O", "Y", "G", "B", "V", "W", "M", "T", "D", "H"], k;
     for (k = 0; k < codes.length; k++) {
       (function (code) {
         var b = document.createElement("button"); b.type = "button"; b.className = "cb";
-        b.setAttribute("aria-label", "Insert " + COLOR_NAMES[code] + " flap");
-        var sw = document.createElement("span"); sw.className = "c-" + code;
-        b.appendChild(sw); b.appendChild(document.createTextNode(COLOR_NAMES[code]));
+        var nm = COLOR_NAMES[code] || SYMBOL_NAMES[code], sym = !COLOR_NAMES[code];
+        b.setAttribute("aria-label", "Insert " + nm + (sym ? " picture flap" : " flap"));
+        var sw = document.createElement("span"); sw.className = sym ? "sw sym-" + code : "c-" + code;
+        b.appendChild(sw); b.appendChild(document.createTextNode(nm));
         b.onmousedown = function (e) { e.preventDefault(); };          // keep the cursor in the text box on desktop
         b.onclick = function () { insertColor(code); };
         cb.appendChild(b);
@@ -1118,6 +1137,32 @@ var SAMPLE_MESSAGES = [
   document.addEventListener("pointerdown", unlockAudio, true);
   document.addEventListener("touchstart", unlockAudio, true);
   document.addEventListener("click", unlockAudio, true);
+
+  /* ---------- header strip: day / date (left) and clock (right), device local time ---------- */
+  var DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+  var MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  var dateEl = $("dateTxt"), clockEl = $("clockTxt"), lastDateKey = "", lastClockKey = "";
+  function tickClock() {
+    var d = new Date(), h = d.getHours(), m = d.getMinutes(), ap = h >= 12 ? "PM" : "AM";
+    h = h % 12; if (h === 0) { h = 12; }
+    var ck = h + ":" + (m < 10 ? "0" : "") + m + " " + ap;
+    if (ck !== lastClockKey) {
+      lastClockKey = ck;
+      clockEl.innerHTML = "";
+      clockEl.appendChild(document.createTextNode(h + ":" + (m < 10 ? "0" : "") + m));
+      var sm = document.createElement("small"); sm.textContent = ap; clockEl.appendChild(sm);
+    }
+    var dk = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+    if (dk !== lastDateKey) {
+      lastDateKey = dk;
+      dateEl.innerHTML = "";
+      dateEl.appendChild(document.createTextNode(DAYS[d.getDay()]));
+      var dot = document.createElement("i"); dot.className = "dot"; dateEl.appendChild(dot);
+      dateEl.appendChild(document.createTextNode(MONTHS[d.getMonth()] + " " + d.getDate()));
+    }
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
 
   /* ---------- go ---------- */
   wireEditor();
