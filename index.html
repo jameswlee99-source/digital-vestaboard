@@ -43,6 +43,12 @@ body.idle #editor,body.idle #editor *{cursor:auto !important;}
 .h.b .ch{top:-.575em;}
 .sh{position:absolute;left:0;top:0;right:0;bottom:0;background:#000;opacity:0;}
 
+
+/* symbol flaps: heart and dinner, drawn on the character layer so the split matches the letters */
+.sym-H .ch,.sym-D .ch{background-repeat:no-repeat;background-position:center center;background-size:auto 62%;}
+.sym-H .ch{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20fill%3D%22%23ef3b4a%22%20d%3D%22M32%2056%20C28%2052%208%2038%208%2022%20C8%2013%2015%208%2022%208%20C26.5%208%2030%2010.5%2032%2014%20C34%2010.5%2037.5%208%2042%208%20C49%208%2056%2013%2056%2022%20C56%2038%2036%2052%2032%2056%20Z%22%2F%3E%3Cpath%20fill%3D%22%23ff8a93%22%20d%3D%22M19%2015%20C15.5%2016.5%2013%2020%2013.6%2024.5%20C16.2%2020.2%2019.4%2017.4%2024%2016.2%20C22.6%2015.4%2020.8%2014.6%2019%2015%20Z%22%2F%3E%3C%2Fsvg%3E");}
+.sym-D .ch{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cellipse%20cx%3D%2232%22%20cy%3D%2236%22%20rx%3D%2218%22%20ry%3D%2214.5%22%20fill%3D%22%23efe7d2%22%2F%3E%3Cellipse%20cx%3D%2232%22%20cy%3D%2236%22%20rx%3D%2211.5%22%20ry%3D%229%22%20fill%3D%22%23cfc6ae%22%2F%3E%3Cg%20fill%3D%22%23f7f1e2%22%3E%3Crect%20x%3D%227.2%22%20y%3D%228%22%20width%3D%222.4%22%20height%3D%2213%22%20rx%3D%221.1%22%2F%3E%3Crect%20x%3D%2210.6%22%20y%3D%228%22%20width%3D%222.4%22%20height%3D%2213%22%20rx%3D%221.1%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%228%22%20width%3D%222.4%22%20height%3D%2213%22%20rx%3D%221.1%22%2F%3E%3Cpath%20d%3D%22M7.2%2019.2h9.2c0%204.2-1.8%206.2-4.6%206.2s-4.6-2-4.6-6.2z%22%2F%3E%3Crect%20x%3D%2210.5%22%20y%3D%2224.5%22%20width%3D%222.8%22%20height%3D%2230%22%20rx%3D%221.3%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23f7f1e2%22%3E%3Cpath%20d%3D%22M51.5%207.5c4.6%207%205.4%2015.2%202.6%2021.2h-5.6c-1.6-6.2.2-14.6%203-21.2z%22%2F%3E%3Crect%20x%3D%2248.6%22%20y%3D%2227.6%22%20width%3D%223%22%20height%3D%2226.8%22%20rx%3D%221.3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");}
+
 /* colour flaps: solid colour, no character */
 .c-R{background:#e03a2f !important;}
 .c-O{background:#f48a1f !important;}
@@ -228,22 +234,13 @@ var SAMPLE_MESSAGES = [
             "3- WHEN BOTH ARE DONE",
             "PLAY VIDEO GAME 1 HOUR"] },
 
-  { lines: ["DINNER MENU",
+  { lines: ["{D} DINNER MENU {D}",
             "",
             "CRUNCH CHICKEN",
             "+ CURRY RICE"] },
 
-  { lines: ["{R}{O}{Y}{G}{B}{V}",
-            "",
-            "HAVE A",
-            "COLORFUL DAY",
-            "",
-            "{V}{B}{G}{Y}{O}{R}"] },
-
-  { lines: ["A JOURNEY OF A",
-            "THOUSAND MILES BEGINS",
-            "WITH A SINGLE STEP.",
-            "- LAO TZU"] }
+  { lines: ["{H} MOMMY AND DADDY {H}",
+            "LOVE YOU"] }
 ];
 /* ===================================================================== */
 
@@ -259,12 +256,14 @@ var SAMPLE_MESSAGES = [
 
   /* The character drum, in the order the flaps turn. */
   var COLORS = ["{R}", "{O}", "{Y}", "{G}", "{B}", "{V}", "{W}"];
+  var SYMBOLS = ["{H}", "{D}"];
   var COLOR_NAMES = { R: "Red", O: "Orange", Y: "Yellow", G: "Green", B: "Blue", V: "Violet", W: "White" };
   var DRUM = [" "];
   var i;
   var letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890!@#$()-+&=;:'\"%,.?";
   for (i = 0; i < letters.length; i++) { DRUM.push(letters.charAt(i)); }
   for (i = 0; i < COLORS.length; i++) { DRUM.push(COLORS[i]); }
+  for (i = 0; i < SYMBOLS.length; i++) { DRUM.push(SYMBOLS[i]); }
   var DRUM_N = DRUM.length;
   var DRUM_INDEX = {};
   for (i = 0; i < DRUM_N; i++) { DRUM_INDEX[DRUM[i]] = i; }
@@ -284,7 +283,7 @@ var SAMPLE_MESSAGES = [
       .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"')
       .replace(/[\u2013\u2014]/g, "-");
   }
-  function tokens(s) { return normalise(s).match(/\{[ROYGBVW]\}|[\s\S]/g) || []; }
+  function tokens(s) { return normalise(s).match(/\{[ROYGBVWHD]\}|[\s\S]/g) || []; }
 
   /* Keep only what the board has, and at most 22 characters. */
   function cleanLine(raw) {
@@ -318,7 +317,7 @@ var SAMPLE_MESSAGES = [
     }
     var top = center ? Math.floor((ROWS - lines.length) / 2) : 0;
     for (rr = 0; rr < lines.length; rr++) {
-      var toks = cleanLine(lines[rr]).text.match(/\{[ROYGBVW]\}|[\s\S]/g) || [];
+      var toks = tokens(cleanLine(lines[rr]).text);
       var left = Math.floor((COLS - toks.length) / 2);
       for (cc = 0; cc < toks.length; cc++) { out[top + rr][left + cc] = toks[cc]; }
     }
@@ -568,11 +567,14 @@ var SAMPLE_MESSAGES = [
   function setHalf(hf, token) {
     if (hf.key === token) { return; }
     hf.key = token;
-    if (token.length > 1) {                       // colour flap
-      hf.el.className = hf.el.className.replace(/ ?c-[A-Z]/, "") + " c-" + token.charAt(1);
+    hf.el.className = hf.el.className.replace(/ ?c-[A-Z]/, "").replace(/ ?sym-[A-Z]/, "");
+    if (token === "{H}" || token === "{D}") {     // symbol flap
+      hf.el.className += " sym-" + token.charAt(1);
+      hf.ch.textContent = "";
+    } else if (token.length > 1) {               // colour flap
+      hf.el.className += " c-" + token.charAt(1);
       hf.ch.textContent = "";
     } else {
-      hf.el.className = hf.el.className.replace(/ ?c-[A-Z]/, "");
       hf.ch.textContent = token === " " ? "" : token;
     }
   }
@@ -803,7 +805,8 @@ var SAMPLE_MESSAGES = [
     if (text === null) { b.textContent = "(blank screen)"; return; }
     var toks = tokens(text), k, s;
     for (k = 0; k < toks.length; k++) {
-      if (toks[k].length > 1) { s = document.createElement("span"); s.className = "sw c-" + toks[k].charAt(1); b.appendChild(s); }
+      if (toks[k] === "{H}" || toks[k] === "{D}") { s = document.createElement("span"); s.className = "sw sym-" + toks[k].charAt(1); b.appendChild(s); }
+      else if (toks[k].length > 1) { s = document.createElement("span"); s.className = "sw c-" + toks[k].charAt(1); b.appendChild(s); }
       else { b.appendChild(document.createTextNode(toks[k])); }
     }
   }
