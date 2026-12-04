@@ -29,6 +29,7 @@ body.idle #editor,body.idle #editor *{cursor:auto !important;}
   background:linear-gradient(#0d0b0e,#080709);
   box-shadow:0 0 0 .14em #1b1b1b,0 0 0 .3em #050505,0 2.4em 7em rgba(0,0,0,.9),inset 0 .12em .25em rgba(255,255,255,.05),inset 0 -.2em .5em rgba(0,0,0,.8);}
 .grid{position:absolute;left:1.8em;top:1.8em;width:89.9em;height:43.15em;}
+.flapcv{position:absolute;left:1.8em;top:1.8em;width:89.9em;height:43.15em;display:block;}
 
 .cell{position:absolute;width:3.8em;height:6.9em;perspective:34em;font-size:1em;}
 .cell.hot{z-index:5;}
@@ -624,7 +625,7 @@ var SAMPLE_MESSAGES = [
   }
 
   var boardCount = 0, landLog = [];
-  function createBoard(host, opts) {
+  function createDomBoard(host, opts) {
     var board = document.createElement("div"); board.className = "board";
     var gridEl = document.createElement("div"); gridEl.className = "grid";
     board.appendChild(gridEl); host.appendChild(board);
@@ -780,6 +781,304 @@ var SAMPLE_MESSAGES = [
 
     return { show: show, showInstant: showInstant, text: text, busy: function () { return activeCount > 0; } };
   }
+
+  /* =====================================================================
+     CANVAS RENDERER (default). One <canvas> per board; every flap face is pre-drawn once into a sprite atlas
+     (face, shading, amber letter with its glow, colour flaps, picture flaps). Each frame only the cells that are
+     moving get redrawn: static top + static bottom, then the falling flap as a vertically squashed copy
+     (height = cos(angle)) with a dark overlay, then the split line. No 3D, no per-cell DOM.
+     ?r=dom switches back to the DOM renderer above.  ?cw=1280 caps the canvas backing width (default 1728 px).
+     ===================================================================== */
+  var CELL_W = 3.8, HALF_H = 3.45, GRID_W = 89.9, GRID_H = 43.15;     // em
+  var FACE = "#171518", SPLIT = "#050405";
+  var FLAP_COLORS = { R: "#e03a2f", O: "#f48a1f", Y: "#f8c928", G: "#2eab55", B: "#2d73dc", V: "#7c4cc6", W: "#efeadc" };
+  var SYM_ASPECT = { H: 1, D: 58 / 42, M: 61 / 44, T: 64 / 36 };      // height / width of each picture
+  var MAX_BACK_W = (params.cw && parseFloat(params.cw) > 200) ? parseFloat(params.cw) : 1728;
+  var symImgs = {}, symWaiters = [], symLoaded = false, fontReady = false;
+
+  function loadSymbols() {                       // read the picture SVGs from the stylesheet, so they are defined in one place
+    var codes = ["H", "D", "M", "T"], left = codes.length, k;
+    function done() { left--; if (left <= 0) { symLoaded = true; for (var q = 0; q < symWaiters.length; q++) { symWaiters[q](); } } }
+    for (k = 0; k < codes.length; k++) {
+      (function (code) {
+        var probe = document.createElement("div"); probe.className = "sym-" + code;
+        probe.style.cssText = "position:absolute;left:-9999px;top:0;width:10px;height:10px;";
+        var inner = document.createElement("div"); inner.className = "ch"; probe.appendChild(inner);
+        document.body.appendChild(probe);
+        var bg = (window.getComputedStyle(inner).backgroundImage || "");
+        document.body.removeChild(probe);
+        var m = /url\((['"]?)(.*)\1\)/.exec(bg);
+        if (!m) { done(); return; }
+        var img = new Image();
+        img.onload = function () { symImgs[code] = img; done(); };
+        img.onerror = function () { done(); };
+        img.src = m[2];
+      })(codes[k]);
+    }
+  }
+  loadSymbols();
+  (function waitFont() {
+    function ok() { fontReady = true; for (var q = 0; q < symWaiters.length; q++) { symWaiters[q](); } }
+    try {
+      if (document.fonts && document.fonts.load) { document.fonts.load('700 100px "FlapFont"').then(ok, ok); }
+      else { setTimeout(ok, 300); }
+    } catch (e) { setTimeout(ok, 300); }
+  })();
+
+  function roundRectPath(ctx, x, y, w, h, rTop, rBot) {
+    ctx.beginPath();
+    ctx.moveTo(x + rTop, y);
+    ctx.lineTo(x + w - rTop, y); if (rTop) { ctx.quadraticCurveTo(x + w, y, x + w, y + rTop); }
+    ctx.lineTo(x + w, y + h - rBot); if (rBot) { ctx.quadraticCurveTo(x + w, y + h, x + w - rBot, y + h); }
+    ctx.lineTo(x + rBot, y + h); if (rBot) { ctx.quadraticCurveTo(x, y + h, x, y + h - rBot); }
+    ctx.lineTo(x, y + rTop); if (rTop) { ctx.quadraticCurveTo(x, y, x + rTop, y); }
+    ctx.closePath();
+  }
+
+  /* draw one whole flap (both halves) for a token at (x0,y0); S = pixels per em */
+  function paintFlap(ctx, tok, x0, y0, w, hh, S) {
+    var r = 0.4 * S, isColor = tok.length === 3 && FLAP_COLORS[tok.charAt(1)] && !isSym(tok), g;
+    ctx.save();
+    roundRectPath(ctx, x0, y0, w, hh, r, 0); roundRectPath(ctx, x0, y0 + hh, w, hh, 0, r);
+    ctx.fillStyle = isColor ? FLAP_COLORS[tok.charAt(1)] : FACE;
+    roundRectPath(ctx, x0, y0, w, hh, r, 0); ctx.fill();
+    roundRectPath(ctx, x0, y0 + hh, w, hh, 0, r); ctx.fill();
+    // content box = the DOM .ch box: top .03 x 5.7em, height 6.9em
+    var fs = 5.7 * S, boxTop = y0 + 0.171 * S, boxH = 6.9 * S, cx = x0 + w / 2, cy = boxTop + boxH / 2;
+    ctx.save();
+    roundRectPath(ctx, x0, y0, w, hh * 2, r, r); ctx.clip();
+    if (isSym(tok)) {
+      var code = tok.charAt(1), img = symImgs[code], iw, ih;
+      if (img) {
+        if (code === "H") { ih = 0.70 * boxH; iw = ih; }
+        else if (code === "T") { ih = 0.78 * boxH; iw = ih / SYM_ASPECT.T; }
+        else { iw = 0.97 * w; ih = iw * SYM_ASPECT[code]; }
+        try { ctx.drawImage(img, cx - iw / 2, cy - ih / 2, iw, ih); } catch (e) {}
+      }
+    } else if (!isColor && tok !== " ") {
+      ctx.font = "700 " + fs + 'px "FlapFont","Barlow Condensed","Roboto Condensed","Arial Narrow",Arial,sans-serif';
+      ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+      var mt = ctx.measureText(tok), asc = mt.fontBoundingBoxAscent, desc = mt.fontBoundingBoxDescent;
+      if (!(asc > 0)) { asc = 0.96 * fs; desc = 0.24 * fs; }
+      var base = boxTop + (boxH - (asc + desc)) / 2 + asc;
+      ctx.fillStyle = "#f2cf7a";
+      ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 0.05 * fs; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0.03 * fs;
+      ctx.fillText(tok, cx, base);
+      ctx.shadowColor = "rgba(255,176,60,0.40)"; ctx.shadowBlur = 0.14 * fs; ctx.shadowOffsetY = 0;
+      ctx.fillText(tok, cx, base);
+    }
+    ctx.restore();
+    ctx.shadowColor = "rgba(0,0,0,0)"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    // top half shading (same as the DOM .h.t:after)
+    roundRectPath(ctx, x0, y0, w, hh, r, 0);
+    g = ctx.createLinearGradient(0, y0, 0, y0 + hh);
+    // canvas gradients mix colours un-premultiplied, so a transparent stop must use the colour it fades into (else a grey band appears)
+    g.addColorStop(0, "rgba(255,255,255,0.05)"); g.addColorStop(0.4, "rgba(255,255,255,0)"); g.addColorStop(0.4, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.30)");
+    ctx.fillStyle = g; ctx.fill();
+    g = ctx.createRadialGradient(x0 + w * 0.3, y0 + hh * 0.25, 0, x0 + w * 0.3, y0 + hh * 0.25, w * 0.7);
+    g.addColorStop(0, "rgba(255,255,255,0.05)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g; ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fillRect(x0 + r, y0, w - 2 * r, Math.max(1, 0.08 * S));
+    // bottom half shading (DOM .h.b:after)
+    roundRectPath(ctx, x0, y0 + hh, w, hh, 0, r);
+    g = ctx.createLinearGradient(0, y0 + hh, 0, y0 + 2 * hh);
+    g.addColorStop(0, "rgba(0,0,0,0.38)"); g.addColorStop(0.35, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.30)");
+    ctx.fillStyle = g; ctx.fill();
+    g = ctx.createRadialGradient(x0 + w * 0.7, y0 + hh * 1.8, 0, x0 + w * 0.7, y0 + hh * 1.8, w * 0.75);
+    g.addColorStop(0, "rgba(0,0,0,0.14)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.fill();
+    ctx.restore();
+  }
+
+  function createCanvasBoard(host, opts) {
+    var board = document.createElement("div"); board.className = "board";
+    var cv = document.createElement("canvas"); cv.className = "flapcv";
+    board.appendChild(cv); host.appendChild(board);
+    var ctx = cv.getContext("2d");
+    var cells = [], activeCount = 0, looping = false, r, c, sound = !!(opts && opts.sound);
+    var S = 0, W = 0, HH = 0, PX = [], PY = [], atlas = null, slotW = 0, slotH = 0, ACOLS = 11, PAD = 2, lastCssW = -1;
+
+    for (r = 0; r < ROWS; r++) {
+      for (c = 0; c < COLS; c++) {
+        cells.push({ row: r, col: c, cur: 0, next: 0, steps: null, si: 0, start: 0, t0: 0, dur: STEP_MS, active: false });
+      }
+    }
+
+    function buildAtlas() {
+      var n = DRUM_N, rows = Math.ceil(n / ACOLS), k, x, y;
+      slotW = W + 2 * PAD; slotH = 2 * HH + 2 * PAD;
+      atlas = document.createElement("canvas"); atlas.width = ACOLS * slotW; atlas.height = rows * slotH;
+      var a = atlas.getContext("2d");
+      for (k = 0; k < n; k++) {
+        x = (k % ACOLS) * slotW + PAD; y = Math.floor(k / ACOLS) * slotH + PAD;
+        paintFlap(a, DRUM[k], x, y, W, HH, S);
+      }
+    }
+
+    function resize(force) {
+      var cssW = cv.clientWidth || cv.getBoundingClientRect().width;
+      if (!cssW) { return false; }
+      if (!force && cssW === lastCssW && atlas) { return true; }
+      lastCssW = cssW;
+      var dpr = window.devicePixelRatio || 1, backW = Math.min(cssW * dpr, MAX_BACK_W);
+      backW = Math.max(backW, Math.min(cssW, MAX_BACK_W));
+      S = backW / GRID_W;
+      cv.width = Math.round(GRID_W * S); cv.height = Math.round(GRID_H * S);
+      W = Math.round(CELL_W * S); HH = Math.round(HALF_H * S);
+      for (c = 0; c < COLS; c++) { PX[c] = Math.round(c * PITCH_X * S); }
+      for (r = 0; r < ROWS; r++) { PY[r] = Math.round(r * PITCH_Y * S); }
+      try { ctx.imageSmoothingEnabled = true; } catch (e) {}
+      buildAtlas();
+      drawAll();
+      return true;
+    }
+
+    function sx(tok) { return (DRUM_INDEX[tok] % ACOLS) * slotW + PAD; }
+    function sy(tok) { return Math.floor(DRUM_INDEX[tok] / ACOLS) * slotH + PAD; }
+
+    function drawSplit(x, y) {
+      var lh = Math.max(1, Math.round(0.14 * S)), ly = y + HH - Math.round(lh / 2);
+      ctx.fillStyle = SPLIT;
+      ctx.fillRect(x, ly, W, lh);
+      var nw = Math.max(1, Math.round(0.34 * S)), nh = Math.round(0.54 * S), ny = ly - Math.round(0.2 * S);
+      ctx.fillRect(x, ny, nw, nh); ctx.fillRect(x + W - nw, ny, nw, nh);
+      ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fillRect(x + nw, ly + lh, W - 2 * nw, Math.max(1, Math.round(0.07 * S)));
+    }
+
+    /* top half of tokTop, bottom half of tokBot, optional moving flap */
+    function drawCell(cell, tokTop, tokBot, flap) {
+      if (!atlas) { return; }
+      var x = PX[cell.col], y = PY[cell.row];
+      ctx.clearRect(x - 1, y - 1, W + 2, 2 * HH + 2);
+      ctx.drawImage(atlas, sx(tokTop), sy(tokTop), W, HH, x, y, W, HH);
+      ctx.drawImage(atlas, sx(tokBot), sy(tokBot) + HH, W, HH, x, y + HH, W, HH);
+      if (flap) {
+        var h = Math.max(1, Math.round(HH * flap.k));
+        if (flap.top) {                          // top flap falling towards the viewer: squashed upwards from the hinge
+          ctx.drawImage(atlas, sx(flap.tok), sy(flap.tok), W, HH, x, y + HH - h, W, h);
+          if (flap.shade > 0.01) { ctx.fillStyle = "rgba(0,0,0," + flap.shade.toFixed(2) + ")"; ctx.fillRect(x, y + HH - h, W, h); }
+        } else {                                 // bottom flap swinging down onto the stack
+          ctx.drawImage(atlas, sx(flap.tok), sy(flap.tok) + HH, W, HH, x, y + HH, W, h);
+          if (flap.shade > 0.01) { ctx.fillStyle = "rgba(0,0,0," + flap.shade.toFixed(2) + ")"; ctx.fillRect(x, y + HH, W, h); }
+        }
+      }
+      drawSplit(x, y);
+    }
+
+    function drawStatic(cell) { var t = DRUM[cell.cur]; drawCell(cell, t, t, null); }
+    function drawAll() { if (!atlas) { return; } ctx.clearRect(0, 0, cv.width, cv.height); for (var k = 0; k < cells.length; k++) { drawStatic(cells[k]); } }
+
+    symWaiters.push(function () { if (atlas) { buildAtlas(); drawAll(); } });
+    window.addEventListener("resize", function () { resize(false); });
+
+    function beginStep(cell) {
+      cell.next = cell.steps[cell.si];
+      cell.dur = STEP_MS * (0.85 + Math.random() * 0.3);
+    }
+    function endStep(cell) {
+      cell.cur = cell.steps[cell.si];
+      cell.si++;
+      if (sound) { noteLanding(cell.t0); landLog.push(cell.t0); if (landLog.length > 5000) { landLog.shift(); } }
+    }
+
+    var lastFrame = 0, rafPending = false;
+    function onRaf() { rafPending = false; lastRafAt = now(); if (suspended && pageVisible()) { resumeAll(); } frame(lastRafAt); }
+    function frame(t) {
+      var n = cells.length, k, cell, p, u, cur, nxt;
+      t = now(); lastFrame = t;
+      for (k = 0; k < n; k++) {
+        cell = cells[k];
+        if (!cell.active || t < cell.start) { continue; }
+        if (cell.t0 === 0) { cell.t0 = cell.start; beginStep(cell); }
+        if (t - cell.start > 9000) { cell.si = cell.steps.length - 1; endStep(cell); cell.active = false; activeCount--; drawStatic(cell); continue; }  // never flip forever
+        while (t >= cell.t0 + cell.dur) {
+          cell.t0 += cell.dur;
+          endStep(cell);
+          if (cell.si >= cell.steps.length) { cell.active = false; activeCount--; break; }
+          beginStep(cell);
+        }
+        if (!cell.active) { drawStatic(cell); continue; }
+        p = (t - cell.t0) / cell.dur; cur = DRUM[cell.cur]; nxt = DRUM[cell.next];
+        if (p < 0.5) {
+          u = p * 2;                                                  // top flap: 0 -> 90 deg, accelerating
+          drawCell(cell, nxt, cur, { top: true, tok: cur, k: Math.cos(u * u * Math.PI / 2), shade: 0.72 * u });
+        } else {
+          u = (p - 0.5) * 2;                                          // bottom flap: 90 -> 0 deg
+          drawCell(cell, nxt, cur, { top: false, tok: nxt, k: Math.sin(u * (2 - u) * Math.PI / 2), shade: 0.55 * (1 - u) });
+        }
+      }
+      if (sound) { flushClicks(t); }
+      if (activeCount > 0) { if (!rafPending) { rafPending = true; raf(onRaf); } } else { looping = false; }
+    }
+
+    function kick() { lastKick = now(); if (!looping) { looping = true; lastFrame = now(); if (!rafPending) { rafPending = true; raf(onRaf); } } }
+    setInterval(function () { if (looping && activeCount > 0 && !suspended && pageVisible() && now() - lastFrame > 250) { frame(now()); } }, 250);
+
+    function stop(cell) { if (!cell.active) { return; } cell.active = false; activeCount--; drawStatic(cell); }
+
+    function settle() {
+      var k, cell;
+      for (k = 0; k < cells.length; k++) {
+        cell = cells[k];
+        if (!cell.active) { continue; }
+        cell.cur = cell.steps[cell.steps.length - 1]; cell.active = false;
+        drawStatic(cell);
+      }
+      activeCount = 0; looping = false;
+    }
+    boards.push({ settle: settle, busy: function () { return activeCount > 0; } });
+
+    function show(g) {
+      resize(false);
+      var t = now(), k, cell, target, dist, stride, pos, rem, adv;
+      for (k = 0; k < cells.length; k++) {
+        cell = cells[k];
+        target = DRUM_INDEX[g[cell.row][cell.col]];
+        stop(cell);
+        dist = (target - cell.cur + DRUM_N) % DRUM_N;
+        if (dist === 0) { continue; }
+        stride = dist > MAX_STEPS ? Math.ceil(dist / MAX_STEPS) : 1;
+        cell.steps = []; pos = cell.cur; rem = dist;
+        while (rem > 0) { adv = Math.min(stride, rem); pos = (pos + adv) % DRUM_N; rem -= adv; cell.steps.push(pos); }
+        cell.si = 0; cell.t0 = 0;
+        cell.start = t + cell.col * STAG_X + cell.row * STAG_Y + Math.random() * STAG_R;
+        cell.active = true; activeCount++;
+      }
+      if (suspended) { if (pageVisible()) { resumeAll(); } else { settle(); return; } }
+      kick();
+    }
+
+    function showInstant(g) {
+      var k, cell;
+      for (k = 0; k < cells.length; k++) {
+        cell = cells[k]; if (cell.active) { cell.active = false; activeCount--; }
+        cell.cur = DRUM_INDEX[g[cell.row][cell.col]];
+      }
+      if (!resize(false)) { return; }
+      drawAll();
+    }
+
+    function text() {
+      var rows = [], rr, cc, s;
+      for (rr = 0; rr < ROWS; rr++) { s = ""; for (cc = 0; cc < COLS; cc++) { s += DRUM[cells[rr * COLS + cc].cur]; } rows.push(s); }
+      return rows;
+    }
+
+    resize(true);
+    return { show: show, showInstant: showInstant, text: text, busy: function () { return activeCount > 0; }, canvas: cv, scale: function () { return S; }, atlas: function () { return atlas; } };
+  }
+
+  var RENDERER = params.r === "dom" ? "dom" : "canvas";
+  function createBoard(host, opts) {
+    if (RENDERER === "canvas") {
+      try {
+        var tc = document.createElement("canvas");
+        if (tc.getContext && tc.getContext("2d")) { return createCanvasBoard(host, opts); }
+      } catch (e) {}
+    }
+    return createDomBoard(host, opts);
+  }
+
 
   fit();
   var mainBoard = createBoard($("boardHost"), { sound: true });
