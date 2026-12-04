@@ -510,17 +510,31 @@ var SAMPLE_MESSAGES = [
     bedSrc = src; bedGain = g; bedFading = false; logBed("start");
   }
 
+  function bedKill(src, g) {                       // hard stop + disconnect; safe to call twice
+    try { src.onended = null; } catch (e0) {}
+    try { src.stop(0); } catch (e1) {}
+    try { src.disconnect(); } catch (e2) {}
+    try { g.disconnect(); } catch (e3) {}
+  }
+
   function bedStop(fade) {
     if (!bedSrc || bedFading || !actx) { return; }
-    var t = actx.currentTime, f = fade || SFX_FADE_OUT;
-    try {
-      bedGain.gain.cancelScheduledValues(t);
-      bedGain.gain.setValueAtTime(bedGain.gain.value, t);
-      bedGain.gain.linearRampToValueAtTime(0, t + f);
-      bedSrc.stop(t + f + 0.03);
-    } catch (e) {}
+    var t = actx.currentTime, f = fade || SFX_FADE_OUT, src = bedSrc, g = bedGain;
+    // Each step in its own try: some TV WebViews throw on one of these, which used to leave the loop running forever.
+    try { g.gain.cancelScheduledValues(t); } catch (e1) {}
+    try { g.gain.setValueAtTime(g.gain.value, t); } catch (e2) {}
+    try { g.gain.linearRampToValueAtTime(0, t + f); } catch (e3) { try { g.gain.value = 0; } catch (e3b) {} }
+    try { src.stop(t + f + 0.03); } catch (e4) {}
     bedFading = true; logBed("stop");
+    // Belt and braces: whatever the audio clock does, kill the loop shortly after the fade.
+    setTimeout(function () {
+      if (bedSrc === src && bedFading) { bedKill(src, g); bedSrc = null; bedGain = null; bedFading = false; logBed("killed"); }
+    }, (f + 0.12) * 1000);
   }
+
+  setInterval(function () {                       // watchdog, once a second
+    if (bedSrc && !bedFading && !anyMoving()) { bedStop(0.06); logBed("watchdog"); }
+  }, 1000);
 
   function syncBed() { if (soundOn && audioUnlocked && anyMoving()) { bedStart(); } else if (!soundOn) { bedStop(0.06); } }
 
@@ -641,12 +655,17 @@ var SAMPLE_MESSAGES = [
       cell.si++;
     }
 
+    var lastFrame = 0, rafPending = false;
+    function onRaf() { rafPending = false; frame(now()); }
     function frame(t) {
       var n = cells.length, k, cell, p, u, a;
+      t = now();                                // one clock for rAF and the timer fallback
+      lastFrame = t;
       for (k = 0; k < n; k++) {
         cell = cells[k];
         if (!cell.active || t < cell.start) { continue; }
         if (cell.t0 === 0) { cell.t0 = cell.start; beginStep(cell); }
+        if (t - cell.start > 9000) { cell.si = cell.steps.length - 1; endStep(cell); cell.active = false; activeCount--; cell.el.className = "cell"; continue; }  // never flip forever
         while (t >= cell.t0 + cell.dur) {
           cell.t0 += cell.dur;
           endStep(cell);
@@ -673,10 +692,13 @@ var SAMPLE_MESSAGES = [
           cell.bF.sh.style.opacity = (0.55 * (1 - u)).toFixed(2);
         }
       }
-      if (activeCount > 0) { raf(frame); } else { looping = false; if (opts && opts.sound) { setMoving(boardId, false); } }
+      if (activeCount > 0) { if (!rafPending) { rafPending = true; raf(onRaf); } } else { looping = false; if (opts && opts.sound) { setMoving(boardId, false); } }
     }
 
-    function kick() { if (!looping) { looping = true; raf(frame); } }
+    function kick() { if (!looping) { looping = true; lastFrame = now(); if (!rafPending) { rafPending = true; raf(onRaf); } } }
+    // If the browser stops delivering animation frames (TV WebViews do this when they think the page is hidden),
+    // keep the flips going with a timer so they settle and the sound stops.
+    setInterval(function () { if (looping && activeCount > 0 && now() - lastFrame > 250) { frame(now()); } }, 250);
 
     function stop(cell) {                       // drop any flip in progress; the cell keeps its last settled character
       if (!cell.active) { return; }
